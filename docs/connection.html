@@ -1,0 +1,51 @@
+<!doctype html><html lang="ko"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>편지함 연결 확인 · 채민의 크리스마스 방</title>
+<style>
+*{box-sizing:border-box}body{background:#30221e;color:#452b20;font:16px/1.65 system-ui,sans-serif;word-break:keep-all}
+main{width:min(540px,94%);margin:9vh auto;padding:clamp(18px,5vw,36px);background:#fff6e2;border-radius:12px;border:4px double #977452}
+h1{font:700 24px Georgia,Batang,serif;letter-spacing:-.06em;margin:0;color:#345346}ol{padding-left:22px}
+li{padding:9px 0;border-bottom:1px solid #e2d0b9}small{display:block;color:#7a5644}
+button{background:#345346;color:#fff6e2;padding:10px 18px;border:0;border-radius:6px;font:inherit;cursor:pointer}
+button:disabled{opacity:.6}a{color:#8a392f;margin-left:12px}
+.pass{color:#345346}.fail{color:#a02a22}
+</style><main><h1>편지함 연결 확인</h1><p>이 페이지는 로그인 없이 조회와 쓰기 차단을 점검해. 실제 편지는 남기지 않아.</p>
+<button id="run">연결 확인</button><a href="./">트리로 가기</a>
+<ol id="checks" aria-live="polite"></ol><small>마지막으로 로그인해서 비밀편지를 하나 걸어 봐. 로그아웃한 창에서 같은 장식을 눌렀을 때 카오모지가 뜨고 이름과 글은 보이지 않아야 해. 사진은 누구나 확대할 수 있어.</small></main>
+<script src="./config.js"></script><script src="./remote.js"></script>
+<script>
+const run=document.getElementById('run'),box=document.getElementById('checks');
+run.onclick=async()=>{
+ run.disabled=true;box.replaceChildren();
+ const checks=[
+   ['사이트 주소와 설정',async()=>{
+     if(!WinterNet.url||!WinterNet.clientId)throw Error('config.js에 웹 클라이언트 ID와 /exec 주소를 넣어줘.');
+     if(location.protocol!=='https:')throw Error('GitHub Pages의 HTTPS 주소로 접속해줘.');
+     return '구글에 등록할 주소는 '+location.origin;
+   }],
+   ['구글 클라이언트 ID와 비밀편지함 확인',async()=>{
+     const ping=await WinterNet.call('ping');
+     if(ping.clientId!==WinterNet.clientId)throw Error('서버와 config.js의 클라이언트 ID가 달라.');
+     if(ping.secretReady!==true)throw Error('서버를 업데이트하고 setupTree를 실행한 뒤 새 버전으로 배포해 줘.');
+   }],
+   ['로그인 없이 편지함 읽기',async()=>{
+     const tree=await WinterNet.call('tree');
+     if(!Array.isArray(tree.letters))throw Error('친구용 웹 앱 주소를 확인해줘.');
+     return '트리에 걸린 장식 '+tree.letters.length+'개';
+   }],
+   ['로그인 없는 작성 요청 거절',async()=>{
+      try{await WinterNet.call('post',{},'')}catch(e){if(e.code==='AUTH')return '서버가 로그인 정보를 검사했어.';throw e}
+      throw Error('앱스 스크립트 코드와 배포 버전을 확인해줘.');
+   }]
+ ];
+ try{
+  for(const [label,fn] of checks){
+    const li=document.createElement('li');box.append(li);li.textContent=label+' · 확인 중';
+    const small=document.createElement('small');
+    try{
+      const detail=await fn();li.textContent=label+' · 성공';li.className='pass';
+      if(detail){small.textContent=detail;li.append(small)}
+    }catch(e){li.textContent=label+' · 확인 필요';li.className='fail';small.textContent=e.message;li.append(small);break}
+  }
+ }finally{run.disabled=false}
+};
+</script></html>
